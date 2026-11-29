@@ -65,5 +65,57 @@ def db_test():
 def get_schools():
     return jsonify(SAMPLE_SCHOOLS)
 
+
+#measuring distance between 2 points usiing sample data
+@app.route("/api/nearest")
+def nearest():
+    lat = request.args.get("lat", type=float)
+    lon = request.args.get("lon", type=float)
+
+    if lat is None or lon is None:
+        return jsonify({"error": "Please provide a numeric lat or lon"}), 400
+
+    best = None
+    for feature in SAMPLE_SCHOOLS["features"]:
+        school_lon, school_lat = feature["geometry"]["coordinates"]
+        distance = haversine_km(lat, lon, school_lat, school_lon)
+        if best is None or distance < best["distance_km"]:
+            best={
+                "school": feature["properties"]["name"],
+                "distance_km": round(distance, 2),
+                "latitude": school_lat,
+                "longitude": school_lon,
+            }
+    return jsonify(best)
+
+#measuring distance between 2 points usiing sample data
+@app.route("/api/within")
+def within():
+    lat = request.args.get("lat", type=float)
+    lon = request.args.get("lon", type=float)
+    radius_m = request.args.get("radius", default=5000, type=float)
+
+    if lat is None or lon is None:
+        return jsonify({"error": "Please provide numeric lat and lon"}), 400
+
+    results = []
+    for feature in SAMPLE_SCHOOLS["features"]:
+        school_lon, school_lat = feature["geometry"]["coordinates"]
+        distance_km = haversine_km(lat, lon, school_lat, school_lon)
+        if distance_km * 1000 <= radius_m:
+            results.append(
+                {
+                    "type": "Feature",
+                    "properties": {
+                        "name": feature["properties"]["name"],
+                        "distance_km": round(distance_km, 2),
+                    },
+                    "geometry": feature["geometry"],
+                }
+            )
+
+    return jsonify({"type": "FeatureCollection", "features": results})
+
+
 if __name__ == "__main__":
     app.run(debug=True)
