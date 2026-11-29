@@ -53,7 +53,14 @@ def index():
 def test():
     return jsonify({"message": "Backend is working..."})
 
-
+@app.route("/api/dbtest")
+def db_test():
+    try:
+        rows = run_query("SELECT PostGIS_Version();")
+        return jsonify({"postgis_version": rows[0][0]})
+    except Exception as error:
+        return jsonify({"error": str(error)}), 500
+    
 @app.route("/api/schools")
 def get_schools():
     return jsonify(SAMPLE_SCHOOLS)
