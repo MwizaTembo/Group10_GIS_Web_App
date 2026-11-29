@@ -28,7 +28,7 @@ SAMPLE_SCHOOLS = {
         {
             "type": "Feature",
             "properties": {"name": "Sample primary school C"},
-            "geometry": {"type": "Point", "coordinates": [35.35, -14.55]},
+            "geometry": {"type": "Point", "coordinates": [35.35, -14.80]},
         },
     ],
 }
