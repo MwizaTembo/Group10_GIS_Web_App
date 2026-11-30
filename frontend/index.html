@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mangochi School Accessibility & Flood-Risk GIS</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <div>
+      <h1>School Accessibility & Flood-Risk Mapping</h1>
+      <p>Mangochi District, Malawi</p>
+    </div>
+    <div class="status"><span></span> GIS prototype</div>
+  </header>
+
+  <main>
+    <aside>
+      <label for="search">Search school or locality</label>
+      <div class="search-row">
+        <input id="search" type="search" placeholder="Try Mangochi or Primary">
+        <button id="search-button">Search</button>
+      </div>
+
+      <section>
+        <h2>Nearest school by village</h2>
+        <label for="village-search">Village name</label>
+        <div class="search-row">
+          <input id="village-search" type="search" list="village-options" placeholder="Choose a village">
+          <datalist id="village-options"></datalist>
+          <button id="route-button">Find</button>
+        </div>
+        <div id="route-result" class="route-result" aria-live="polite">Loading village data...</div>
+        <p class="route-note">Route distance follows mapped roads and includes straight-line links from the village and school to the nearest mapped road.</p>
+      </section>
+
+      <section>
+        <h2>Map layers</h2>
+        <label><input id="schools-toggle" type="checkbox" checked> School locations</label>
+        <label><input id="flood-toggle" type="checkbox" checked> Flood-prone approximations</label>
+      </section>
+
+      <section>
+        <h2>Analysis rule</h2>
+        <p>Inside a mapped polygon or within <strong id="near-distance">2 km</strong> of a mapped flood zone.</p>
+      </section>
+
+      <section class="legend">
+        <h2>Legend</h2>
+        <div><span class="dot school"></span> School</div>
+        <div><span class="dot inside"></span> Inside mapped zone</div>
+        <div><span class="dot near"></span> Within selected distance</div>
+        <div><span class="dot outside"></span> Outside selected distance</div>
+        <div><span class="box flood"></span> Flood-zone approximation</div>
+      </section>
+
+      <section>
+        <h2>Analysis summary</h2>
+        <div id="summary">Loading...</div>
+        <button id="refresh-button">Refresh analysis</button>
+      </section>
+
+      <div class="notice">
+        Flood polygons are illustrative approximations. Village and school locations and roads come from OpenStreetMap and may be incomplete. Routes are distance-based, not travel-time or safety assessments.
+      </div>
+    </aside>
+
+    <section class="map-panel">
+      <div id="map"></div>
+      <div id="school-detail" class="detail hidden"></div>
+    </section>
+  </main>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="config.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
