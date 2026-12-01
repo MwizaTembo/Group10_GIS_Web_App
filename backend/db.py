@@ -5,10 +5,11 @@ local ``.env`` file). Nothing secret is stored in the source code.
 
     DB_HOST      default: localhost
     DB_PORT      default: 5432
-    DB_NAME      default: mangochi_schools
+    DB_NAME      default: mangochi_gis
     DB_USER      default: postgres
     DB_PASSWORD  required (no default)
-    NEAR_DISTANCE_METERS   default: 2000
+    NEAR_DISTANCE_METERS   default: 1000
+    FLOOD_SCENARIO         default: 100-year modelled
 
 The code works with psycopg 3 (preferred) or psycopg2; whichever is installed.
 """
@@ -34,14 +35,15 @@ except ImportError:  # psycopg2 fallback
         return psycopg2.connect(cursor_factory=RealDictCursor, **kwargs)
 
 
-NEAR_DISTANCE_METERS = int(os.getenv("NEAR_DISTANCE_METERS", "2000"))
+NEAR_DISTANCE_METERS = int(os.getenv("NEAR_DISTANCE_METERS", "1000"))
+SCENARIO = os.getenv("FLOOD_SCENARIO", "100-year modelled")
 
 
 def _settings():
     return {
         "host": os.getenv("DB_HOST", "localhost"),
         "port": os.getenv("DB_PORT", "5432"),
-        "dbname": os.getenv("DB_NAME", "mangochi_schools"),
+        "dbname": os.getenv("DB_NAME", "mangochi_gis"),
         "user": os.getenv("DB_USER", "postgres"),
         "password": os.getenv("DB_PASSWORD"),
     }

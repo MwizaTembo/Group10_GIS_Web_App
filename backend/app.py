@@ -4,24 +4,38 @@ import os
 from flask import Flask, jsonify, request
 from flask_cors import CORS
 
-from db import NEAR_DISTANCE_METERS, cursor, fetch_all, fetch_one, refresh_analysis
-from my_api import bp as my_api
+from db import NEAR_DISTANCE_METERS, SCENARIO, fetch_all
+from my_api import bp as my_api, read_level
 
 app = Flask(__name__)
 
-#CORS origin
+# CORS origin(s): set CORS_ORIGINS to the deployed frontend address(es), comma separated
 _origins = [o.strip() for o in os.getenv("CORS_ORIGINS", "*").split(",") if o.strip()]
 CORS(app, resources={r"/api/*": {"origins": _origins}})
-app.register_blueprint(my_api)  # Member 1's endpoints: /api/nearest, /api/within, /api/schools.geojson
+app.register_blueprint(my_api)  # /api/nearest, /api/within, /api/schools.geojson
 
-#Postgis points
+# One row per school. Same field names as before, so the map page needs no big changes.
+# exposure_flag = Member 3's risk_class (inside / within 500 m / within 1 km / over 1 km).
+# Only primary schools have a flood distance, so other levels show "not calculated".
+# locality = the administrative area (adm3) the school point falls in, if any.
 SCHOOL_SELECT = """
-    SELECT s.school_id, s.school_name, s.school_type, s.locality,
-           ST_Y(s.geom) AS latitude, ST_X(s.geom) AS longitude,
-           s.source, s.description,
-           a.distance_m, a.exposure_flag
-    FROM schools s
-    LEFT JOIN analysis_results a ON a.school_id = s.school_id
+    SELECT s.id AS school_id,
+           COALESCE(s.name, 'Unnamed school') AS school_name,
+           s.level AS school_type,
+           loc.name AS locality,
+           ST_Y(ST_Transform(s.geom, 4326)) AS latitude,
+           ST_X(ST_Transform(s.geom, 4326)) AS longitude,
+           s.source,
+           'Source: ' || s.source AS description,
+           ROUND(r.dist_m::numeric, 1)::float8 AS distance_m,
+           r.risk_class AS exposure_flag
+    FROM school s
+    LEFT JOIN LATERAL (
+        SELECT t.name FROM traditional_authority t
+        WHERE ST_Intersects(t.geom, s.geom) ORDER BY t.id LIMIT 1
+    ) loc ON true
+    LEFT JOIN school_flood_risk r ON r.school_id = s.id AND r.scenario = %(scenario)s
+    WHERE (%(level)s = 'all' OR s.level = %(level)s)
 """
 
 
@@ -33,7 +47,10 @@ def health():
 
 @app.route("/api/schools")
 def schools():
-    rows = fetch_all(SCHOOL_SELECT + " ORDER BY s.school_name")
+    rows = fetch_all(
+        SCHOOL_SELECT + " ORDER BY school_name",
+        {"scenario": SCENARIO, "level": read_level()},
+    )
     return jsonify(rows)
 
 
@@ -42,37 +59,42 @@ def search():
     query = request.args.get("q", "").strip()
     if not query:
         return jsonify([])
-    pattern = f"%{query}%"
     rows = fetch_all(
         SCHOOL_SELECT
         + """
-        WHERE s.school_name ILIKE %s OR s.locality ILIKE %s OR s.school_type ILIKE %s
-        ORDER BY s.school_name
+        AND (COALESCE(s.name, '') ILIKE %(pattern)s
+             OR COALESCE(loc.name, '') ILIKE %(pattern)s
+             OR s.level ILIKE %(pattern)s)
+        ORDER BY school_name
         """,
-        (pattern, pattern, pattern),
+        {"scenario": SCENARIO, "level": read_level(), "pattern": f"%{query}%"},
     )
     return jsonify(rows)
 
 
 @app.route("/api/flood-zones")
 def flood_zones():
+    # Simplified a little (30 m, about the raster cell size) so the map loads faster.
     rows = fetch_all(
         """
-        SELECT zone_id, zone_name, risk_class, source_date, source,
-               ST_AsGeoJSON(geom) AS geometry
-        FROM flood_zones
-        ORDER BY zone_name
+        SELECT id AS zone_id, scenario, source,
+               ST_AsGeoJSON(
+                   ST_Transform(ST_SimplifyPreserveTopology(geom, 30), 4326), 5
+               ) AS geometry
+        FROM flood_zone
+        ORDER BY id
         """
     )
     features = []
     for row in rows:
+        if not row["geometry"]:
+            continue
         features.append({
             "type": "Feature",
             "properties": {
                 "zone_id": row["zone_id"],
-                "zone_name": row["zone_name"],
-                "risk_class": row["risk_class"],
-                "source_date": row["source_date"],
+                "zone_name": "Modelled river flood area",
+                "risk_class": row["scenario"],
                 "source": row["source"],
             },
             "geometry": json.loads(row["geometry"]),
@@ -80,75 +102,113 @@ def flood_zones():
     return jsonify({"type": "FeatureCollection", "features": features})
 
 
+@app.route("/api/coverage")
+def coverage():
+    # Accessibility layer: share of each administrative area within 3 km of a primary school
+    rows = fetch_all(
+        """
+        SELECT id, name, pct_area_within_3km::float8 AS pct_area_within_3km,
+               ST_AsGeoJSON(
+                   ST_Transform(ST_SimplifyPreserveTopology(geom, 50), 4326), 5
+               ) AS geometry
+        FROM ta_area_coverage
+        ORDER BY id
+        """
+    )
+    features = [
+        {
+            "type": "Feature",
+            "properties": {"id": r["id"], "name": r["name"],
+                           "pct_area_within_3km": r["pct_area_within_3km"]},
+            "geometry": json.loads(r["geometry"]),
+        }
+        for r in rows
+        if r["geometry"]
+    ]
+    return jsonify({"type": "FeatureCollection", "features": features})
+
+
+@app.route("/api/district")
+def district():
+    # District outline (Mangochi) as GeoJSON, lightly simplified (100 m).
+    rows = fetch_all(
+        """
+        SELECT name,
+               ST_AsGeoJSON(
+                   ST_Transform(ST_SimplifyPreserveTopology(geom, 100), 4326), 5
+               ) AS geometry
+        FROM district
+        ORDER BY id
+        """
+    )
+    features = [
+        {"type": "Feature", "properties": {"name": r["name"]}, "geometry": json.loads(r["geometry"])}
+        for r in rows
+        if r["geometry"]
+    ]
+    return jsonify({"type": "FeatureCollection", "features": features})
+
+
 @app.route("/api/analysis")
 def analysis():
+    params = {"scenario": SCENARIO}
     results = fetch_all(
         """
-        SELECT s.school_name, s.locality, s.school_type,
-               a.distance_m, a.exposure_flag, a.analysis_date
-        FROM analysis_results a
-        JOIN schools s ON s.school_id = a.school_id
-        ORDER BY s.school_name
-        """
+        SELECT COALESCE(r.name, 'Unnamed school') AS school_name,
+               loc.name AS locality,
+               'primary' AS school_type,
+               ROUND(r.dist_m::numeric, 1)::float8 AS distance_m,
+               r.risk_class AS exposure_flag,
+               to_char(CURRENT_DATE, 'YYYY-MM-DD') AS analysis_date
+        FROM school_flood_risk r
+        LEFT JOIN LATERAL (
+            SELECT t.name FROM traditional_authority t
+            WHERE ST_Intersects(t.geom, r.geom) ORDER BY t.id LIMIT 1
+        ) loc ON true
+        WHERE r.scenario = %(scenario)s
+        ORDER BY r.dist_m, r.name
+        """,
+        params,
     )
     counts = fetch_all(
         """
-        SELECT exposure_flag, COUNT(*)::int AS count
-        FROM analysis_results
-        GROUP BY exposure_flag
-        """
+        SELECT risk_class AS exposure_flag, COUNT(*)::int AS count
+        FROM school_flood_risk
+        WHERE scenario = %(scenario)s
+        GROUP BY risk_class
+        ORDER BY MIN(dist_m)
+        """,
+        params,
+    )
+    coverage = fetch_all(
+        "SELECT name, pct_area_within_3km::float8 AS pct_area_within_3km "
+        "FROM ta_area_coverage ORDER BY pct_area_within_3km DESC, name"
     )
     return jsonify({
-        "rule": f"Inside polygon or within {NEAR_DISTANCE_METERS / 1000:.1f} km of a mapped zone",
+        "rule": "Straight-line distance from each primary school to the nearest "
+                "modelled 100-year river flood area.",
         "near_distance_m": NEAR_DISTANCE_METERS,
         "results": results,
         "counts": counts,
+        "coverage": coverage,
     })
 
 
+# Village routing is not part of Member 3's database. The map page handles this gracefully.
 @app.route("/api/villages")
 def villages():
-    query = request.args.get("q", "").strip()
-    rows = fetch_all(
-        """
-        SELECT village_id, village_name, village_type
-        FROM villages
-        WHERE village_name ILIKE %s
-        ORDER BY lower(village_name), village_id
-        """,
-        (f"%{query}%",),
-    )
-    metadata = fetch_one("SELECT value FROM routing_metadata WHERE key = 'prepared_at'")
-    return jsonify({"villages": rows, "available": metadata is not None})
+    return jsonify({"villages": [], "available": False})
 
 
 @app.route("/api/villages/<int:village_id>/route")
 def village_route(village_id):
-    row = fetch_one(
-        """
-        SELECT v.village_id, v.village_name, v.village_type,
-               ST_Y(v.geom) AS latitude, ST_X(v.geom) AS longitude,
-               r.nearest_school_id, r.nearest_school_name, r.distance_m,
-               ST_AsGeoJSON(r.route_geom) AS route_json, r.route_status
-        FROM village_routes r
-        JOIN villages v ON v.village_id = r.village_id
-        WHERE r.village_id = %s
-        """,
-        (village_id,),
-    )
-    if row is None:
-        return jsonify({"error": "Village route not found"}), 404
-
-    route_json = row.pop("route_json")
-    row["route"] = json.loads(route_json) if route_json else None
-    return jsonify(row)
+    return jsonify({"error": "Village routes are not available."}), 404
 
 
+# The analysis is a live database view now, so there is nothing to recompute.
 @app.route("/api/refresh-analysis", methods=["GET", "POST"])
 def refresh():
-    with cursor() as cur:
-        refresh_analysis(cur)
-    return jsonify({"status": "ok", "message": "Analysis refreshed"})
+    return jsonify({"status": "ok", "message": "Analysis is calculated live from the database"})
 
 
 if __name__ == "__main__":

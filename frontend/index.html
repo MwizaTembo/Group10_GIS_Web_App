@@ -6,6 +6,13 @@
   <title>Mangochi School Accessibility & Flood-Risk GIS</title>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
   <link rel="stylesheet" href="style.css">
+  <style>
+    /* Academic typeface: a serif stack from fonts already on the reader's device (no downloads) */
+    body, button, input, select, textarea,
+    .leaflet-container, .leaflet-tooltip, .leaflet-control {
+      font-family: Georgia, "Times New Roman", Times, serif;
+    }
+  </style>
 </head>
 <body>
   <header>
@@ -13,57 +20,47 @@
       <h1>School Accessibility & Flood-Risk Mapping</h1>
       <p>Mangochi District, Malawi</p>
     </div>
-    <div class="status"><span></span> GIS prototype</div>
   </header>
 
   <main>
     <aside>
       <label for="search">Search school or locality</label>
       <div class="search-row">
-        <input id="search" type="search" placeholder="Try Mangochi or Primary">
+        <input id="search" type="search" placeholder="School or area name">
         <button id="search-button">Search</button>
       </div>
+      <button id="clear-button" type="button" style="margin-top:8px;background:#fff;color:#0f3a3d;border:1px solid #0f3a3d">Clear search and line</button>
 
       <section>
-        <h2>Nearest school by village</h2>
-        <label for="village-search">Village name</label>
-        <div class="search-row">
-          <input id="village-search" type="search" list="village-options" placeholder="Choose a village">
-          <datalist id="village-options"></datalist>
-          <button id="route-button">Find</button>
-        </div>
-        <div id="route-result" class="route-result" aria-live="polite">Loading village data...</div>
-        <p class="route-note">Route distance follows mapped roads and includes straight-line links from the village and school to the nearest mapped road.</p>
+        <h2>Nearest primary school</h2>
+        <div id="route-result" class="route-result" aria-live="polite">Click inside the Mangochi outline to find the nearest primary school.</div>
+        <p class="route-note">Distance is in a straight line, not along roads or paths.</p>
       </section>
 
       <section>
         <h2>Map layers</h2>
-        <label><input id="schools-toggle" type="checkbox" checked> School locations</label>
-        <label><input id="flood-toggle" type="checkbox" checked> Flood-prone approximations</label>
+        <label><input id="schools-toggle" type="checkbox" checked> Primary schools</label>
+        <label><input id="flood-toggle" type="checkbox" checked> Modelled river flood areas</label>
+        <label><input id="coverage-toggle" type="checkbox" checked> Area within 3 km of a primary school</label>
       </section>
 
       <section>
-        <h2>Analysis rule</h2>
-        <p>Inside a mapped polygon or within <strong id="near-distance">2 km</strong> of a mapped flood zone.</p>
+        <h2>How to read the map</h2>
+        <p>Each dot is a primary school, coloured by its straight-line distance to the nearest modelled 100-year river flood area. The teal shading shows how much of each area lies within 3 km of a primary school.</p>
       </section>
 
       <section class="legend">
         <h2>Legend</h2>
-        <div><span class="dot school"></span> School</div>
-        <div><span class="dot inside"></span> Inside mapped zone</div>
-        <div><span class="dot near"></span> Within selected distance</div>
-        <div><span class="dot outside"></span> Outside selected distance</div>
-        <div><span class="box flood"></span> Flood-zone approximation</div>
+        <div id="legend-items"></div>
       </section>
 
       <section>
         <h2>Analysis summary</h2>
         <div id="summary">Loading...</div>
-        <button id="refresh-button">Refresh analysis</button>
       </section>
 
       <div class="notice">
-        Flood polygons are illustrative approximations. Village and school locations and roads come from OpenStreetMap and may be incomplete. Routes are distance-based, not travel-time or safety assessments.
+        The flood layer is modelled river flood hazard, not an observed or official hazard map, and areas without it are not proven safe. Schools come from OpenStreetMap and may be incomplete: only schools identified as primary by name are shown, and many schools have an unknown level. Distances are straight-line, not travel time.
       </div>
     </aside>
 
