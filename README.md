@@ -46,9 +46,6 @@ GIS_Assignment/
   frontend/
     index.html  app.js  config.js  style.css
 ```
-
-Files such as `schema.sql`, `init_db.py` and `prepare_routing_data.py` belong to an earlier demo setup. Do not run them on the real database.
-
 ## Run it locally
 
 ### Requirements
