@@ -9,7 +9,7 @@ from my_api import bp as my_api, read_level
 
 app = Flask(__name__)
 
-# CORS origin(s): set CORS_ORIGINS to the deployed frontend address(es), comma separated
+# CORS origin(s)
 _origins = [o.strip() for o in os.getenv("CORS_ORIGINS", "*").split(",") if o.strip()]
 CORS(app, resources={r"/api/*": {"origins": _origins}})
 app.register_blueprint(my_api)  # /api/nearest, /api/within, /api/schools.geojson
@@ -194,7 +194,7 @@ def analysis():
     })
 
 
-# Village routing is not part of Member 3's database. The map page handles this gracefully.
+#
 @app.route("/api/villages")
 def villages():
     return jsonify({"villages": [], "available": False})

@@ -1,7 +1,7 @@
 """Database access for the Mangochi GIS app (PostgreSQL + PostGIS).
 
 All connection details come from environment variables (optionally loaded from a
-local ``.env`` file). Nothing secret is stored in the source code.
+local ``.env`` file). 
 
     DB_HOST      default: localhost
     DB_PORT      default: 5432
