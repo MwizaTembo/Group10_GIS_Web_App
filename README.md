@@ -77,7 +77,7 @@ From the `backend` folder:
 ```
 python -m venv venv
 venv\Scripts\activate          (Windows)
-source venv/bin/activate       (macOS/Linux)
+source venv/bin/activate       (macOS/Linux using git bash)
 pip install -r requirements.txt
 ```
 
@@ -88,11 +88,11 @@ DB_HOST=localhost
 DB_PORT=5433
 DB_NAME=mangochi_gis
 DB_USER=postgres
-DB_PASSWORD=your_password_here
+DB_PASSWORD=****
 CORS_ORIGINS=http://127.0.0.1:8090
 ```
 
-Never commit `.env`. Then run:
+Then run:
 
 ```
 python app.py
@@ -143,7 +143,7 @@ Note: the map background tiles and some libraries load from the internet, so you
 - Only 36 of 329 schools are labelled primary in the data. The other 257 have unknown level and are left out of the analysis.
 - Distances are straight-line, not along roads or paths.
 - Flood areas come from a modelled 100-year river flood, not an official hazard map, and do not include other flood types.
-- About 9.4% of the district has no administrative area record, so blank areas mean no data, not 0%.
+- About 9.4% of the district has no administrative area record, so blank areas mean no data and not 0%.
 - Coverage figures measure land area, not the number of people.
 - School locations come from OpenStreetMap, which may be incomplete.
 
@@ -163,6 +163,6 @@ This project was not deployed online. It is designed to run locally as described
 
 ## Team
 
-- Member 1: backend, API and integration
-- Member 2: frontend
-- Member 3: database and spatial analysis
+- Mwiza Tembo: backend, API and integration
+- Mayamiko Polowani : frontend
+- Jodie Ella Chintsanya: database and spatial analysis
